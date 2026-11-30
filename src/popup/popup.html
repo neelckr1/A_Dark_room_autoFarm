@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Dark Room — Smart Idle Farmer</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body data-theme="dark">
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="ember-dot" id="statusDot"></div>
+        <div>
+          <h1>A Dark Room Farmer</h1>
+          <div class="subtitle" id="statusLabel">Connecting…</div>
+        </div>
+      </div>
+      <div class="master-wrap">
+        <button type="button" class="btn-ghost theme-btn" id="btnToggleTheme" title="Switch Dark Room / Lit Room theme">◐ Light</button>
+        <span class="master-state" id="masterStateText">OFF</span>
+        <label class="master-toggle" title="Turn auto-clicker ON or OFF">
+          <input type="checkbox" id="toggleEnabled" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </header>
+
+    <!-- Context Banners -->
+    <div class="banner warn hidden" id="disconnectedBanner">
+      Open <a href="https://adarkroom.doublespeakgames.com/" target="_blank">adarkroom.doublespeakgames.com</a> to sync live. Using <strong>Planner Mode</strong> below.
+    </div>
+    <div class="banner alert hidden" id="combatBanner">
+      Combat active — auto-clicker paused so you can fight safely.
+    </div>
+    <div class="banner warn hidden" id="thiefBanner"></div>
+
+    <!-- Live Snapshot Strip -->
+    <section class="stats-bar">
+      <div class="stat-pill"><span class="k">Villagers</span><span class="v" id="statPop">0</span></div>
+      <div class="stat-pill"><span class="k">Traps</span><span class="v" id="statTraps">0</span></div>
+      <div class="stat-pill"><span class="k">Cart</span><span class="v" id="statCart">No</span></div>
+      <div class="stat-pill"><span class="k">Fire</span><span class="v" id="statFire">—</span></div>
+    </section>
+
+    <!-- Location-Style 2-Tab Nav -->
+    <nav class="tab-bar" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="farm" role="tab" aria-selected="true">Farm &amp; Plan</button>
+      <button type="button" class="tab-btn" data-tab="controls" role="tab" aria-selected="false">
+        Controls &amp; Log <span class="tab-badge hidden" id="eventsBadge">0</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: FARM & PLAN -->
+    <div id="tabFarm" class="tab-pane active">
+      <!-- Offline Planner Inputs (hidden when connected) -->
+      <section class="card hidden" id="plannerCard">
+        <div class="card-head">
+          <h2>Planner Settings (Offline)</h2>
+        </div>
+        <div class="planner-grid">
+          <label>Villagers <input type="number" id="planPop" min="0" max="200" value="20" /></label>
+          <label>Traps <input type="number" id="planTraps" min="0" max="10" value="10" /></label>
+          <label class="inline-check"><input type="checkbox" id="planCart" checked /> Has Cart</label>
+          <label class="inline-check"><input type="checkbox" id="planAllWorkers" checked /> All roles unlocked</label>
+        </div>
+      </section>
+
+      <!-- Step 1: Pick Resources -->
+      <section class="card">
+        <div class="card-head">
+          <h2>1. What to Farm</h2>
+          <div class="head-actions">
+            <button class="btn-ghost" id="btnRefreshState" type="button" title="Re-check page DOM for newly unlocked resources">↻ Refresh</button>
+            <button class="btn-ghost" id="btnClearTargets" type="button">Clear</button>
+          </div>
+        </div>
+        <div class="resource-grid" id="resourceGrid"></div>
+        <p class="helper-text hidden" id="priorityHint">Click <strong>1x</strong> on a selected resource to set priority (up to 3x).</p>
+      </section>
+
+      <!-- Step 2: Expected Harvest -->
+      <section class="card">
+        <div class="card-head">
+          <h2>2. Expected Harvest</h2>
+          <div class="head-actions">
+            <button type="button" class="btn-ghost" id="btnToggleDetails" title="Show or hide source breakdown">Details</button>
+            <div class="unit-switch" id="unitSwitch">
+              <button type="button" class="unit-btn active" data-unit="min">/min</button>
+              <button type="button" class="unit-btn" data-unit="hr">/hr</button>
+            </div>
+          </div>
+        </div>
+        <div id="estimateList" class="estimate-list"></div>
+        <div id="hintsBox" class="hints-box hidden"></div>
+      </section>
+
+      <!-- Step 3: Optimal Villager Setup -->
+      <section class="card">
+        <div class="card-head">
+          <h2>3. Best Villager Setup</h2>
+          <div class="plan-summary" id="planSummary">Select a resource above</div>
+          <div class="head-actions">
+            <label class="inline-auto" title="Automatically rebalance villagers whenever population or targets change">
+              <input type="checkbox" id="toggleAutoRebalance" />
+              <span>Auto</span>
+            </label>
+            <button class="btn-primary" id="btnApplyWorkers" type="button">Apply Best Setup</button>
+          </div>
+        </div>
+        <div class="worker-table-wrap">
+          <table class="worker-table" id="workerTable">
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th class="num">Current</th>
+                <th class="num">Best</th>
+              </tr>
+            </thead>
+            <tbody id="workerTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Collapsible Live Stores Inventory -->
+      <details class="card collapsible hidden" id="storesCard" open>
+        <summary class="card-legend">
+          <span>Stores</span>
+          <span class="collapse-hint" aria-hidden="true"></span>
+        </summary>
+        <div id="storesGrid" class="stores-grid"></div>
+      </details>
+    </div>
+
+    <!-- TAB 2: CONTROLS & LOG -->
+    <div id="tabControls" class="tab-pane hidden">
+      <section class="card">
+        <div class="card-head">
+          <h2>Automation Settings</h2>
+        </div>
+        <div class="settings-list">
+          <label class="setting-row">
+            <div>
+              <div class="setting-title">Auto Gather Wood</div>
+              <div class="setting-desc">Clicks "gather wood" every 60s when ready.</div>
+            </div>
+            <input type="checkbox" id="toggleGather" />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-title">Auto Check Traps</div>
+              <div class="setting-desc">Clicks "check traps" every 90s when built.</div>
+            </div>
+            <input type="checkbox" id="toggleTraps" />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-title">Smart Fire Care</div>
+              <div class="setting-desc">Lights or stokes fire only if below Burning.</div>
+            </div>
+            <input type="checkbox" id="toggleStoke" />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-title">Safe Event Resolver</div>
+              <div class="setting-desc">Handles village popups; pauses during combat.</div>
+            </div>
+            <input type="checkbox" id="toggleEvents" />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-title">Use Existing Stockpile</div>
+              <div class="setting-desc">Lets crafters/miners consume saved inputs.</div>
+            </div>
+            <input type="checkbox" id="toggleBurnStockpile" />
+          </label>
+        </div>
+      </section>
+
+      <details class="card collapsible" id="alertsCard" open>
+        <summary class="card-legend">
+          <span>Alerts &amp; Notifications</span>
+          <span class="collapse-hint" aria-hidden="true"></span>
+        </summary>
+        <div class="settings-list">
+          <label class="setting-row">
+            <div>
+              <div class="setting-title">Desktop Notifications</div>
+              <div class="setting-desc">Turn off to silence all Chrome alerts.</div>
+            </div>
+            <input type="checkbox" id="toggleNotifications" />
+          </label>
+          <label class="setting-row sub-setting" id="rowNotifyCombat">
+            <div>
+              <div class="setting-title">Combat &amp; Loot Pause Alert</div>
+              <div class="setting-desc">Notify when automation pauses for combat/loot.</div>
+            </div>
+            <input type="checkbox" id="toggleNotifyCombat" />
+          </label>
+          <label class="setting-row sub-setting" id="rowNotifyGoals">
+            <div>
+              <div class="setting-title">Goal Reached Alert</div>
+              <div class="setting-desc">Notify when a resource reaches your Goal.</div>
+            </div>
+            <input type="checkbox" id="toggleNotifyGoals" />
+          </label>
+        </div>
+      </details>
+
+      <details class="card collapsible" id="rulesCard" open>
+        <summary class="card-legend">
+          <span>Custom Event Rules</span>
+          <span class="collapse-hint" aria-hidden="true"></span>
+        </summary>
+        <div class="settings-list">
+          <label class="setting-row">
+            <div>
+              <div class="setting-title">Heal Sick Villagers</div>
+              <div class="setting-desc">Use medicine automatically during Sickness/Plague.</div>
+            </div>
+            <input type="checkbox" id="ruleHeal" />
+          </label>
+          <label class="setting-row">
+            <div>
+              <div class="setting-title">Investigate Free Noises / Tracks</div>
+              <div class="setting-desc">Takes zero-cost events (Ruined Trap, Noises).</div>
+            </div>
+            <input type="checkbox" id="ruleInvestigate" />
+          </label>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">The Thief</div>
+              <div class="setting-desc">How to handle the caught thief.</div>
+            </div>
+            <select id="ruleThief" class="adr-select">
+              <option value="spare">Spare him</option>
+              <option value="kill">Hang him</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Beggar &amp; Wanderer Trades</div>
+              <div class="setting-desc">Trade when stores exceed reserve.</div>
+            </div>
+            <select id="ruleGenerous" class="adr-select">
+              <option value="0">Always decline</option>
+              <option value="300">Reserve &gt; 300</option>
+              <option value="1000">Reserve &gt; 1000</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Nomad: Buy Bait (5 fur)</div>
+              <div class="setting-desc">Top up trap bait when fur exceeds reserve.</div>
+            </div>
+            <select id="ruleNomadBait" class="adr-select">
+              <option value="0">Never</option>
+              <option value="200">Fur &gt; 200</option>
+              <option value="500">Fur &gt; 500</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Shady Builder (300 wood)</div>
+              <div class="setting-desc">Gamble 300 wood for a possible hut.</div>
+            </div>
+            <select id="ruleShady" class="adr-select">
+              <option value="0">Always decline</option>
+              <option value="1000">Wood &gt; 1000</option>
+            </select>
+          </div>
+        </div>
+      </details>
+
+      <details class="card collapsible" id="logCard" open>
+        <summary class="card-legend">
+          <span>Activity &amp; Event Log</span>
+          <span class="collapse-hint" aria-hidden="true"></span>
+        </summary>
+        <div class="log-head">
+          <div class="clicks-summary" id="clicksSummary">No automated actions yet.</div>
+          <button class="btn-ghost" id="btnResetStats" type="button">Reset</button>
+        </div>
+        <div class="events-log" id="eventsLog">
+          <div class="helper-text">No random events auto-resolved yet.</div>
+        </div>
+      </details>
+
+      <footer class="footer">
+        Keep the game tab in an open (unminimized) Chrome window so timers run at full 1x speed.
+      </footer>
+    </div>
+  </div>
+
+  <script src="../core/optimizer.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "A Dark Room — Smart Idle Farmer",
+  "version": "1.0.0",
+  "description": "Smart auto-clicker, villager optimizer, exact rate estimator, and safe event auto-resolver for A Dark Room.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://adarkroom.doublespeakgames.com/*",
+    "https://doublespeakgames.github.io/adarkroom/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "src/background/service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://adarkroom.doublespeakgames.com/*",
+        "https://doublespeakgames.github.io/adarkroom/*"
+      ],
+      "js": [
+        "src/core/optimizer.js",
+        "src/content/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "A Dark Room — Smart Idle Farmer",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  }
+}

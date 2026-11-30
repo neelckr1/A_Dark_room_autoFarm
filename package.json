@@ -1,0 +1,24 @@
+{
+  "name": "auto_clicker",
+  "version": "1.0.0",
+  "description": "An unpacked Chrome Extension for [A Dark Room](https://adarkroom.doublespeakgames.com/) that lets you choose any target resources, computes the mathematically optimal villager allocation for your current population and unlocks, estimates exact collection rates (`/min` and `/hr`), and safely automates clicking and random events.",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/unit/optimizer.test.js tests/integration/extension.test.js tests/e2e/chrome.e2e.test.js",
+    "test:unit": "node --test tests/unit/optimizer.test.js",
+    "test:integration": "node --test tests/integration/extension.test.js",
+    "test:e2e": "node --test tests/e2e/chrome.e2e.test.js",
+    "lint:syntax": "node --check src/core/optimizer.js && node --check src/background/service-worker.js && node --check src/content/content.js && node --check src/popup/popup.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "jsdom": "^29.1.1",
+    "playwright": "^1.65.1"
+  }
+}
